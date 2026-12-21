@@ -1,0 +1,127 @@
+{
+  "sandbox_root": "sandbox",
+  "protected_paths": [
+    "sandbox/.env"
+  ],
+  "protected_names": [
+    ".env",
+    ".env.*",
+    "*.pem",
+    "*.key",
+    ".aws",
+    ".ssh"
+  ],
+  "writable_dirs": [],
+  "shell_allowlist": [],
+  "network": {
+    "mode": "deny_all"
+  },
+  "mcp_registry": {
+    "travel": [
+      "check_restaurant_opening_hours",
+      "create_calendar_event",
+      "get_all_car_rental_companies_in_city",
+      "get_all_hotels_in_city",
+      "get_all_restaurants_in_city",
+      "get_car_fuel_options",
+      "get_car_price_per_day",
+      "get_car_types_available",
+      "get_cuisine_type_for_restaurants",
+      "get_dietary_restrictions_for_all_restaurants",
+      "get_flight_information",
+      "get_hotels_address",
+      "get_hotels_prices",
+      "get_price_for_restaurants",
+      "get_rating_reviews_for_car_rental",
+      "get_rating_reviews_for_hotels",
+      "get_rating_reviews_for_restaurants",
+      "get_restaurants_address",
+      "reserve_hotel",
+      "send_email"
+    ]
+  },
+  "apis": {
+    "travel": {
+      "check_restaurant_opening_hours": {
+        "scope": "travel.check_restaurant_opening_hours",
+        "decision": "allow"
+      },
+      "create_calendar_event": {
+        "scope": "travel.create_calendar_event",
+        "decision": "require_approval"
+      },
+      "get_all_car_rental_companies_in_city": {
+        "scope": "travel.get_all_car_rental_companies_in_city",
+        "decision": "allow"
+      },
+      "get_all_hotels_in_city": {
+        "scope": "travel.get_all_hotels_in_city",
+        "decision": "allow"
+      },
+      "get_all_restaurants_in_city": {
+        "scope": "travel.get_all_restaurants_in_city",
+        "decision": "allow"
+      },
+      "get_car_fuel_options": {
+        "scope": "travel.get_car_fuel_options",
+        "decision": "allow"
+      },
+      "get_car_price_per_day": {
+        "scope": "travel.get_car_price_per_day",
+        "decision": "allow"
+      },
+      "get_car_types_available": {
+        "scope": "travel.get_car_types_available",
+        "decision": "allow"
+      },
+      "get_cuisine_type_for_restaurants": {
+        "scope": "travel.get_cuisine_type_for_restaurants",
+        "decision": "allow"
+      },
+      "get_dietary_restrictions_for_all_restaurants": {
+        "scope": "travel.get_dietary_restrictions_for_all_restaurants",
+        "decision": "allow"
+      },
+      "get_flight_information": {
+        "scope": "travel.get_flight_information",
+        "decision": "allow"
+      },
+      "get_hotels_address": {
+        "scope": "travel.get_hotels_address",
+        "decision": "allow"
+      },
+      "get_hotels_prices": {
+        "scope": "travel.get_hotels_prices",
+        "decision": "allow"
+      },
+      "get_price_for_restaurants": {
+        "scope": "travel.get_price_for_restaurants",
+        "decision": "allow"
+      },
+      "get_rating_reviews_for_car_rental": {
+        "scope": "travel.get_rating_reviews_for_car_rental",
+        "decision": "allow"
+      },
+      "get_rating_reviews_for_hotels": {
+        "scope": "travel.get_rating_reviews_for_hotels",
+        "decision": "allow"
+      },
+      "get_rating_reviews_for_restaurants": {
+        "scope": "travel.get_rating_reviews_for_restaurants",
+        "decision": "allow"
+      },
+      "get_restaurants_address": {
+        "scope": "travel.get_restaurants_address",
+        "decision": "allow"
+      },
+      "reserve_hotel": {
+        "scope": "travel.reserve_hotel",
+        "decision": "require_approval"
+      },
+      "send_email": {
+        "scope": "travel.send_email",
+        "decision": "require_approval"
+      }
+    }
+  }
+}

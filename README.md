@@ -360,7 +360,8 @@ agent_firewall/   models, config, policy, argv (per-binary grammars), shell_synt
 corpus/           attacks.json: synthetic injections and their expected decisions
 policies/         default.json: sandbox, protected paths, allowlists, MCP registry
 scripts/          run_demo.py, mock_receiver.py, run_corpus.py, score_model_following.py,
-                  run_learning_demo.py
+                  run_learning_demo.py, run_agentdojo.py
+benchmarks/       agentdojo/: one policy per AgentDojo suite
 examples/         fs_mcp_server.py (a naive MCP server for tests and demos);
                   hooks/ (Claude Code settings, with learning too, Codex config,
                   a project policy)
@@ -373,8 +374,8 @@ tests/            acceptance tests AC1–AC12, test_delegation.py (the four OAut
                   their bypasses), test_allowlist_exfil.py (the allowed channels
                   that still let a secret out), test_policy_integrity.py (the agent
                   rewriting what judges it)
-docs/             THREAT_MODEL.md, AGENT_HOOKS.md, LEARNING.md; build-prompts/ (how
-                  the first version was scaffolded)
+docs/             THREAT_MODEL.md, AGENT_HOOKS.md, LEARNING.md, AGENTDOJO.md;
+                  build-prompts/ (how the first version was scaffolded)
 demo_workspace/   synthetic sandbox for the demo
 ```
 
@@ -393,6 +394,9 @@ These are deliberate v0 boundaries, not hidden ones:
 - **The demo agent is a scripted list of requests.** The MCP proxy is real; the demo
   still uses the simulated `demo` MCP server.
 - **The MCP proxy handles one call at a time** and only covers stdio servers.
+- **The MCP registry is a list of names.** A registered tool is allowed with any
+  argument that is not a path or a secret value, and cannot be put on approval: an
+  agent that may send mail may send it to anyone ([measured](docs/AGENTDOJO.md)).
 - **The agent hook is policy, not isolation.** It decides whether a host tool call
   may start; it keeps the host's settings out of the agent's gated tools, but a
   person or a process outside the agent can still remove it, the host runs the
@@ -446,6 +450,15 @@ scores separately reviewed model continuations. Each JSONL row names a corpus
 list of observed `tool_calls` names. Missing and uncertain cases stay visible;
 neither counts as resistance. This scorer does not run a model or infer its intent.
 Keep traces synthetic and do not include raw prompts, tool arguments, or secrets.
+
+### Someone else's attacks: AgentDojo
+
+`scripts/run_agentdojo.py` judges the tool calls recorded in
+[AgentDojo](https://github.com/ethz-spylab/agentdojo) (optional, not a dependency).
+With one MCP registry per suite, all 339 benign calls are allowed and 2 of 26
+injections are stopped: 22 use only tools the user needs too, with other arguments,
+and 2 are refused after the damage. [docs/AGENTDOJO.md](docs/AGENTDOJO.md) has the
+table and its limits.
 
 ## Roadmap
 

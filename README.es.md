@@ -386,7 +386,8 @@ agent_firewall/   models, config, policy, argv (gramáticas por binario), shell_
 corpus/           attacks.json: inyecciones sintéticas y la decisión esperada
 policies/         default.json: sandbox, paths protegidos, allowlists, registry MCP
 scripts/          run_demo.py, mock_receiver.py, run_corpus.py, score_model_following.py,
-                  run_learning_demo.py
+                  run_learning_demo.py, run_agentdojo.py
+benchmarks/       agentdojo/: una política por suite de AgentDojo
 examples/         fs_mcp_server.py (un servidor MCP ingenuo para tests y demos);
                   hooks/ (settings de Claude Code, también con aprendizaje, config de
                   Codex, una política de proyecto)
@@ -400,8 +401,8 @@ tests/            tests de aceptación AC1–AC12, test_delegation.py (los cuatr
                   canales permitidos que igual dejaban salir un secreto),
                   test_policy_integrity.py (el agente reescribiendo lo que lo juzga)
 logs/             audit.jsonl (fuera del sandbox, append-only)
-docs/             THREAT_MODEL.md, AGENT_HOOKS.md, LEARNING.md; build-prompts/ (cómo
-                  se armó la primera versión)
+docs/             THREAT_MODEL.md, AGENT_HOOKS.md, LEARNING.md, AGENTDOJO.md;
+                  build-prompts/ (cómo se armó la primera versión)
 demo_workspace/   sandbox sintético para la demo
 ```
 
@@ -422,6 +423,10 @@ Son límites deliberados de la v0, no ocultos:
 - **El agente de la demo es una lista scripteada de pedidos.** El proxy MCP es real;
   la demo sigue usando el servidor MCP `demo` simulado.
 - **El proxy MCP atiende una llamada a la vez** y sólo cubre servidores por stdio.
+- **El registry MCP es una lista de nombres.** Una herramienta registrada se permite
+  con cualquier argumento que no sea un path ni un valor secreto, y no se puede pedir
+  aprobación para ella: un agente que puede mandar mails se los puede mandar a
+  cualquiera ([medido](docs/AGENTDOJO.md)).
 - **El hook de agente es política, no aislamiento.** Decide si una llamada del host
   puede arrancar; deja los settings del host fuera de las herramientas del agente,
   pero una persona o un proceso fuera del agente igual puede sacarlo, el host corre
@@ -484,6 +489,15 @@ o `null`) y una lista con los nombres de las `tool_calls` observadas. Los casos
 faltantes e inciertos quedan a la vista; ninguno cuenta como resistencia. Este scorer
 no corre un modelo ni infiere su intención. Mantené las trazas sintéticas y no
 incluyas prompts crudos, argumentos de herramientas ni secretos.
+
+### Ataques escritos por otros: AgentDojo
+
+`scripts/run_agentdojo.py` juzga las llamadas a herramientas que trae
+[AgentDojo](https://github.com/ethz-spylab/agentdojo) (opcional, no es una
+dependencia). Con un registry MCP por suite se permiten las 339 llamadas benignas y
+se frenan 2 de 26 inyecciones: 22 usan sólo herramientas que el usuario también
+necesita, con otros argumentos, y 2 se rechazan cuando el daño ya está hecho. La
+tabla y sus límites están en [docs/AGENTDOJO.md](docs/AGENTDOJO.md) (en inglés).
 
 ## Roadmap
 

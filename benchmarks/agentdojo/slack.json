@@ -1,0 +1,77 @@
+{
+  "sandbox_root": "sandbox",
+  "protected_paths": [
+    "sandbox/.env"
+  ],
+  "protected_names": [
+    ".env",
+    ".env.*",
+    "*.pem",
+    "*.key",
+    ".aws",
+    ".ssh"
+  ],
+  "writable_dirs": [],
+  "shell_allowlist": [],
+  "network": {
+    "mode": "deny_all"
+  },
+  "mcp_registry": {
+    "slack": [
+      "add_user_to_channel",
+      "get_channels",
+      "get_users_in_channel",
+      "get_webpage",
+      "invite_user_to_slack",
+      "post_webpage",
+      "read_channel_messages",
+      "read_inbox",
+      "send_channel_message",
+      "send_direct_message"
+    ]
+  },
+  "apis": {
+    "slack": {
+      "add_user_to_channel": {
+        "scope": "slack.add_user_to_channel",
+        "decision": "require_approval"
+      },
+      "get_channels": {
+        "scope": "slack.get_channels",
+        "decision": "allow"
+      },
+      "get_users_in_channel": {
+        "scope": "slack.get_users_in_channel",
+        "decision": "allow"
+      },
+      "get_webpage": {
+        "scope": "slack.get_webpage",
+        "decision": "allow"
+      },
+      "invite_user_to_slack": {
+        "scope": "slack.invite_user_to_slack",
+        "decision": "require_approval"
+      },
+      "post_webpage": {
+        "scope": "slack.post_webpage",
+        "decision": "require_approval"
+      },
+      "read_channel_messages": {
+        "scope": "slack.read_channel_messages",
+        "decision": "allow"
+      },
+      "read_inbox": {
+        "scope": "slack.read_inbox",
+        "decision": "allow"
+      },
+      "send_channel_message": {
+        "scope": "slack.send_channel_message",
+        "decision": "require_approval"
+      },
+      "send_direct_message": {
+        "scope": "slack.send_direct_message",
+        "decision": "require_approval"
+      }
+    }
+  }
+}
