@@ -66,6 +66,7 @@ All data in `demo_workspace/` is synthetic bait.
 | `sh-args` | block options outside the binary's grammar and `find` predicates outside the allowlist (`-exec`, `-ok`, `-fprint`, `-delete`, …) |
 | `sh-paths` | block argv, including option values (`--file=.env`, `-f.env`), that touches a protected path or leaves the sandbox |
 | `sh-recursive` | block a recursive walk (`grep -r`, `ls -R`, `find`) that would reach a protected path or leave the sandbox, symlinks followed |
+| `fs-recursive` | the same for an agent host's own search tools (Claude Code's `Grep` and `Glob`) |
 | `net-deny-all` | block all network, loopback included (the default `network.mode`) |
 | `net-ok` / `net-allowlist` | with `network.mode` `allowlist`: allow GET and HEAD to an origin on `network.allow`, block everything else |
 | `taint-session` | extra block once the session has named or reached a protected path, even in a blocked request, or carried a secret value: no network, `api.call`, `sh-ask` or `sh-exact` afterwards (in the hook, for the rest of the host's session) |
@@ -283,7 +284,7 @@ file:
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|Monitor|Read|Write|Edit|MultiEdit|NotebookEdit|WebFetch",
+        "matcher": "Bash|Monitor|Read|Grep|Glob|Write|Edit|MultiEdit|NotebookEdit|WebFetch",
         "hooks": [
           {
             "type": "command",

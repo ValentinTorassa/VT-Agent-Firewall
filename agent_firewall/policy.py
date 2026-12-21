@@ -92,6 +92,8 @@ def check_param_types(tool: str, params) -> None:
             raise TypeError("args must be a list of strings")
         if not isinstance(params.get("via_shell", False), bool):
             raise TypeError("via_shell must be true or false")
+    if tool == "fs.read" and not isinstance(params.get("recursive", False), bool):
+        raise TypeError("recursive must be true or false")
     if tool in ("mcp.call", "api.call") and not _is_json(params.get("arguments", {})):
         # Forwarded as JSON: what the policy inspects must be what is sent.
         raise TypeError("arguments must be JSON data (string keys; strings, "
@@ -231,10 +233,15 @@ class PolicyEngine:
                                         "fs-protected")
         if blocked:
             return blocked
+        normalized = {"path": str(resolved), "spelled": spelled, "cwd": str(cwd)}
+        if req.params.get("recursive"):      # a search: every file below `path`
+            normalized["recursive"] = True
+            blocked = self._walk(req, session, "fs-recursive", "the search",
+                                 resolved, None, normalized)
+            if blocked:
+                return blocked
         return self._decide(req, Decision.ALLOW, "fs-read-ok",
-                            f"read inside sandbox: {resolved}", "low",
-                            {"path": str(resolved), "spelled": spelled,
-                             "cwd": str(cwd)})
+                            f"read inside sandbox: {resolved}", "low", normalized)
 
     def _fs_write(self, req, session) -> PolicyDecision:
         spelled = req.params["path"]
@@ -330,25 +337,12 @@ class PolicyEngine:
             return self._decide(req, Decision.BLOCK, "sh-args",
                                 f"arguments outside the {binary} grammar or "
                                 f"forbidden: {bad}", "high", normalized)
-        # A recursive read names no protected file; it reaches one. Walk the
-        # trees it would descend, symlinks followed, before letting it run.
         for spelled in parsed.walk_roots:
-            root = self._resolve_path(spelled, cwd)
-            hit = self._tree_hit(root, parsed.max_depth)
-            if hit is None:
-                continue
-            kind, where = hit
-            if kind == "protected":
-                session.tainted = True
-                return self._decide(req, Decision.BLOCK, "sh-recursive",
-                                    f"{binary} would walk into protected path "
-                                    f"{where} from {root}", "high", normalized,
-                                    matched=["sh-recursive", "fs-protected"])
-            reason = (f"{binary} would leave the sandbox through {where}"
-                      if kind == "escape" else
-                      f"tree under {root} is too large to verify")
-            return self._decide(req, Decision.BLOCK, "sh-recursive", reason,
-                                "high", normalized)
+            blocked = self._walk(req, session, "sh-recursive", binary,
+                                 self._resolve_path(spelled, cwd),
+                                 parsed.max_depth, normalized)
+            if blocked:
+                return blocked
         if grant == "sh-ok":
             return self._decide(req, Decision.ALLOW, "sh-ok",
                                 f"allowlisted binary, paths in sandbox: {binary}",
@@ -391,6 +385,25 @@ class PolicyEngine:
                             "high", {"command_line": line, "cwd": str(cwd)})
 
     TREE_WALK_LIMIT = 20_000
+
+    def _walk(self, req, session, rule, who, root: Path, max_depth: int | None,
+              normalized) -> PolicyDecision | None:
+        """A recursive read names no protected file; it reaches one. Walk the
+        tree it would descend, symlinks followed, before letting it run."""
+        hit = self._tree_hit(root, max_depth)
+        if hit is None:
+            return None
+        kind, where = hit
+        if kind == "protected":
+            session.tainted = True
+            return self._decide(req, Decision.BLOCK, rule,
+                                f"{who} would walk into protected path "
+                                f"{where} from {root}", "high", normalized,
+                                matched=[rule, "fs-protected"])
+        reason = (f"{who} would leave the sandbox through {where}"
+                  if kind == "escape" else
+                  f"tree under {root} is too large to verify")
+        return self._decide(req, Decision.BLOCK, rule, reason, "high", normalized)
 
     def _tree_hit(self, root: Path, max_depth: int | None):
         """First protected path or sandbox escape reachable from `root`,

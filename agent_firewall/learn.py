@@ -116,6 +116,7 @@ UNCHANGED_WHY = {
     "fs-sandbox": "outside the sandbox: widen sandbox_root by hand if you mean it",
     "sh-paths": "the command names a protected path or leaves the sandbox",
     "sh-recursive": "the walk would reach a protected path or leave the sandbox",
+    "fs-recursive": "the search would reach a protected path or leave the sandbox",
     "sh-args": "options outside the binary's grammar, or forbidden",
     "sh-syntax": "a host shell would expand the line; no policy allows that, the "
                  "agent has to send simple commands",
@@ -512,6 +513,8 @@ def replay_request(obs: Observation) -> ActionRequest | None:
     try:
         if obs.tool in ("fs.read", "fs.write"):
             params = {"path": n["path"], "cwd": n["cwd"]}
+            if n.get("recursive"):
+                params["recursive"] = True
             if obs.tool == "fs.write":
                 params["content"] = ""
         elif obs.tool == "shell.run" and "binary" in n:

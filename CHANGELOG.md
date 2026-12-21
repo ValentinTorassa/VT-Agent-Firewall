@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Claude Code's `Grep` and `Glob` are checked (`fs-recursive`).** They were not
+  in the example matcher, so where Claude Code offers them (a read-only subagent,
+  Code Mode, a session without `Bash`) `Grep` on `.env` read it with no check and
+  no audit record. They now become an `fs.read` of the whole tree, with the check
+  `grep -r` and `find` already get. **Add `Grep|Glob` to the matcher in your
+  settings:** it is not updated for you, and with 0.4.0 or earlier the hook
+  denies both as unknown tools.
+
 ## 0.4.0 — 2026-10-29
 
 Grants narrower than a whole binary or the whole network, learning that counts

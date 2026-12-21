@@ -13,6 +13,7 @@ PolicyEngine and written to the same audit log before the host runs anything:
 
     Bash, Monitor(command)        shell.run, marked via_shell (the host uses a shell)
     Read                          fs.read
+    Grep, Glob                    fs.read, recursive: the tree they would search
     Write, Edit, MultiEdit,       fs.write
     NotebookEdit
     WebFetch, Monitor(ws)         net.request
@@ -64,6 +65,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import itertools
 import json
 import os
 import signal
@@ -168,6 +170,9 @@ def translate(event: dict, host: str) -> list[ActionRequest]:
     if host == "claude-code":
         if tool == "Read":
             return [request("fs.read", path=_string(tool, args, "file_path"), cwd=cwd)]
+        if tool in ("Grep", "Glob"):
+            return [request("fs.read", path=search_root(tool, args), cwd=cwd,
+                            recursive=True)]
         if tool == "Write":
             return [request("fs.write", path=_string(tool, args, "file_path"),
                             content=_string(tool, args, "content"), cwd=cwd)]
@@ -198,6 +203,30 @@ def translate(event: dict, host: str) -> list[ActionRequest]:
     # No mapping: the policy answers `unknown-tool` (default-deny). The host
     # prefix keeps host tool names out of the gateway's own tool namespace.
     return [request(f"{host}:{tool}")]
+
+
+def search_root(tool: str, args: dict) -> str:
+    """Where a Grep or Glob call starts: its `path`, or the session's cwd.
+
+    A Glob pattern can move it. The names before its first wildcard are part of
+    the root: `src/**/*.py` looks in `src`, `/etc/*` outside the project. A `..`
+    after a wildcard would leave from a place that is not known here.
+
+    Grep's `glob` and `type` only narrow the search and are not weighed, like
+    `--include` in `grep -r`.
+    """
+    path = args.get("path")
+    if path is None:
+        path = "."
+    elif not isinstance(path, str):
+        raise Refusal(f"{tool}: tool_input.path must be a string")
+    if tool == "Grep":
+        return path or "."
+    parts = Path(_string(tool, args, "pattern")).parts
+    fixed = list(itertools.takewhile(lambda part: not set(part) & set("*?[]{}()\\"), parts))
+    if any(".." in part for part in parts[len(fixed):]):
+        raise Refusal("Glob: the pattern has `..` after a wildcard")
+    return os.path.join(path or ".", *fixed)
 
 
 def patch_paths(patch: str) -> list[str]:

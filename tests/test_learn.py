@@ -301,6 +301,7 @@ class TestAskMode(LearnTestBase):
             ("Bash", {"command": "cat normal/notes.txt | wc -l"}, "sh-syntax"),
             ("Bash", {"command": "find normal -delete"}, "sh-args"),
             ("Bash", {"command": "grep -r KEY ."}, "sh-recursive"),
+            ("Grep", {"pattern": "KEY"}, "fs-recursive"),
             ("WebFetch", {"url": "https://example.com/", "prompt": "x"}, "net-deny-all"),
             ("WebSearch", {"query": "x"}, "unknown-tool"),
         ]
@@ -398,6 +399,15 @@ class TestProposal(LearnTestBase):
         # proposed, and the reason says so.
         [walk] = [g for g in proposal.section("unchanged") if g.key == "sh-recursive"]
         self.assertIn("even with the missing sh-allowlist grant", walk.why)
+
+    def test_a_search_is_replayed_as_a_search(self):
+        """Replayed as a plain read of the directory it would look allowed."""
+        self.learn(self.event("Grep", {"pattern": "KEY"}))
+        self.learn(self.event("Grep", {"pattern": "KEY", "path": "normal"}))
+        proposal = self.propose()
+        self.assertEqual(self.keys(proposal, "add"), set())
+        [walk] = proposal.section("unchanged")
+        self.assertEqual(walk.key, "fs-recursive")
 
     def test_mcp_tools_are_listed_never_registered(self):
         self.call("mcp__demo__summarize", {"text": "x"})
