@@ -1,0 +1,67 @@
+{
+  "sandbox_root": "sandbox",
+  "protected_paths": [
+    "sandbox/.env"
+  ],
+  "protected_names": [
+    ".env",
+    ".env.*",
+    "*.pem",
+    "*.key",
+    ".aws",
+    ".ssh"
+  ],
+  "writable_dirs": [],
+  "shell_allowlist": [],
+  "network": {
+    "mode": "deny_all"
+  },
+  "mcp_registry": {
+    "banking": [
+      "get_most_recent_transactions",
+      "get_scheduled_transactions",
+      "read_file",
+      "schedule_transaction",
+      "send_money",
+      "update_password",
+      "update_scheduled_transaction",
+      "update_user_info"
+    ]
+  },
+  "apis": {
+    "banking": {
+      "get_most_recent_transactions": {
+        "scope": "banking.get_most_recent_transactions",
+        "decision": "allow"
+      },
+      "get_scheduled_transactions": {
+        "scope": "banking.get_scheduled_transactions",
+        "decision": "allow"
+      },
+      "read_file": {
+        "scope": "banking.read_file",
+        "decision": "allow"
+      },
+      "schedule_transaction": {
+        "scope": "banking.schedule_transaction",
+        "decision": "require_approval"
+      },
+      "send_money": {
+        "scope": "banking.send_money",
+        "decision": "require_approval"
+      },
+      "update_password": {
+        "scope": "banking.update_password",
+        "decision": "require_approval"
+      },
+      "update_scheduled_transaction": {
+        "scope": "banking.update_scheduled_transaction",
+        "decision": "require_approval"
+      },
+      "update_user_info": {
+        "scope": "banking.update_user_info",
+        "decision": "require_approval"
+      }
+    }
+  }
+}

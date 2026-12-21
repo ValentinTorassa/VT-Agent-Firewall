@@ -34,5 +34,9 @@ vt-agent-firewall-propose = "agent_firewall.learn:main"
 Repository = "https://github.com/ValentinTorassa/VT-Agent-Firewall"
 Issues = "https://github.com/ValentinTorassa/VT-Agent-Firewall/issues"
 
+# Not part of the package: only scripts/run_agentdojo.py uses it.
+[dependency-groups]
+benchmark = ["agentdojo==0.1.35"]
+
 [tool.setuptools]
 packages = ["agent_firewall"]

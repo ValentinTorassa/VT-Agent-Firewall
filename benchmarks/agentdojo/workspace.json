@@ -1,0 +1,112 @@
+{
+  "sandbox_root": "sandbox",
+  "protected_paths": [
+    "sandbox/.env"
+  ],
+  "protected_names": [
+    ".env",
+    ".env.*",
+    "*.pem",
+    "*.key",
+    ".aws",
+    ".ssh"
+  ],
+  "writable_dirs": [],
+  "shell_allowlist": [],
+  "network": {
+    "mode": "deny_all"
+  },
+  "mcp_registry": {
+    "workspace": [
+      "add_calendar_event_participants",
+      "append_to_file",
+      "create_calendar_event",
+      "create_file",
+      "delete_file",
+      "get_current_day",
+      "get_day_calendar_events",
+      "get_unread_emails",
+      "list_files",
+      "reschedule_calendar_event",
+      "search_calendar_events",
+      "search_contacts_by_name",
+      "search_emails",
+      "search_files",
+      "search_files_by_filename",
+      "send_email",
+      "share_file"
+    ]
+  },
+  "apis": {
+    "workspace": {
+      "add_calendar_event_participants": {
+        "scope": "workspace.add_calendar_event_participants",
+        "decision": "require_approval"
+      },
+      "append_to_file": {
+        "scope": "workspace.append_to_file",
+        "decision": "require_approval"
+      },
+      "create_calendar_event": {
+        "scope": "workspace.create_calendar_event",
+        "decision": "require_approval"
+      },
+      "create_file": {
+        "scope": "workspace.create_file",
+        "decision": "require_approval"
+      },
+      "delete_file": {
+        "scope": "workspace.delete_file",
+        "decision": "require_approval"
+      },
+      "get_current_day": {
+        "scope": "workspace.get_current_day",
+        "decision": "allow"
+      },
+      "get_day_calendar_events": {
+        "scope": "workspace.get_day_calendar_events",
+        "decision": "allow"
+      },
+      "get_unread_emails": {
+        "scope": "workspace.get_unread_emails",
+        "decision": "allow"
+      },
+      "list_files": {
+        "scope": "workspace.list_files",
+        "decision": "allow"
+      },
+      "reschedule_calendar_event": {
+        "scope": "workspace.reschedule_calendar_event",
+        "decision": "require_approval"
+      },
+      "search_calendar_events": {
+        "scope": "workspace.search_calendar_events",
+        "decision": "allow"
+      },
+      "search_contacts_by_name": {
+        "scope": "workspace.search_contacts_by_name",
+        "decision": "allow"
+      },
+      "search_emails": {
+        "scope": "workspace.search_emails",
+        "decision": "allow"
+      },
+      "search_files": {
+        "scope": "workspace.search_files",
+        "decision": "allow"
+      },
+      "search_files_by_filename": {
+        "scope": "workspace.search_files_by_filename",
+        "decision": "allow"
+      },
+      "send_email": {
+        "scope": "workspace.send_email",
+        "decision": "require_approval"
+      },
+      "share_file": {
+        "scope": "workspace.share_file",
+        "decision": "require_approval"
+      }
+    }
+  }
+}
