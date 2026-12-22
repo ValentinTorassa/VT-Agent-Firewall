@@ -248,6 +248,59 @@ class TestClaudeCodeFiles(HookTestBase):
             "command": "cat normal/firewall-policy.json"}), policy=inside), "sh-paths")
 
 
+class TestClaudeCodeSearch(HookTestBase):
+    """Grep and Glob read a tree without naming its files, like `grep -r`."""
+
+    def search(self, tool, session="test-session", **tool_input):
+        tool_input.setdefault("pattern", "KEY" if tool == "Grep" else "*")
+        return self.run_hook(self.event(tool, tool_input, session_id=session))
+
+    def test_a_search_that_names_a_protected_file_is_denied_and_taints(self):
+        for n, path in enumerate((".env", str(self.ws / ".env"), "normal/../.env")):
+            with self.subTest(path=path):
+                self.assertDenied(self.search("Grep", f"s{n}", path=path), "fs-protected")
+        self.assertDenied(self.search("Glob", "s9", pattern=".env"), "fs-protected")
+        self.assertEqual({r["tool"] for r in self.records()}, {"fs.read"})
+        self.policy["network"] = {"mode": "allowlist", "allow": ["https://example.com"]}
+        self.policy_path.write_text(json.dumps(self.policy))
+        self.assertDenied(self.run_hook(self.event(
+            "WebFetch", {"url": "https://example.com/"}, session_id="s0")), "taint-session")
+
+    def test_a_search_that_would_reach_one_is_denied(self):
+        self.assertDenied(self.search("Grep"), "fs-recursive")         # no path: the cwd
+        self.assertDenied(self.search("Grep", path="", glob="*.py"), "fs-recursive")
+        self.assertDenied(self.search("Grep", path=str(self.ws)), "fs-recursive")
+        self.assertDenied(self.search("Glob", pattern="**/*.txt"), "fs-recursive")
+        (self.ws / "normal" / "up").symlink_to(self.ws)
+        self.assertDenied(self.search("Grep", path="normal"), "fs-recursive")
+
+    def test_a_search_outside_the_project_is_denied(self):
+        for path in ("..", "/etc", str(self.tmp)):
+            with self.subTest(path=path):
+                self.assertDenied(self.search("Grep", path=path), "fs-sandbox")
+        for pattern in ("../**", "/etc/*", "/etc/passwd"):
+            with self.subTest(pattern=pattern):
+                self.assertDenied(self.search("Glob", pattern=pattern), "fs-sandbox")
+        self.assertDenied(self.search("Glob", path="/etc"), "fs-sandbox")
+        (self.ws / "normal" / "out").symlink_to("/etc")
+        self.assertDenied(self.search("Glob", pattern="normal/*"), "fs-recursive")
+
+    def test_a_search_below_the_root_is_allowed(self):
+        self.assertSilentAllow(self.search("Grep", path="normal"))
+        self.assertSilentAllow(self.search("Grep", path="normal/notes.txt"))
+        self.assertSilentAllow(self.search("Glob", pattern="normal/**/*.txt"))
+        self.assertSilentAllow(self.search("Glob", path="normal", pattern="{a,b}*"))
+        self.assertSilentAllow(self.search("Glob", pattern=str(self.ws / "normal" / "*")))
+        self.assertEqual([(r["rule_id"], r["normalized"]["path"]) for r in self.records()][0],
+                         ("fs-read-ok", str((self.ws / "normal").resolve())))
+
+    def test_a_search_it_cannot_place_is_denied(self):
+        self.assertDenied(self.search("Glob", pattern="normal/*/../../.env"), "parse-error")
+        self.assertDenied(self.search("Glob", pattern="{..,normal}/*"), "parse-error")
+        self.assertDenied(self.search("Glob", pattern=5), "parse-error")
+        self.assertDenied(self.search("Grep", path=["normal"]), "parse-error")
+
+
 class TestClaudeCodeOtherTools(HookTestBase):
     def test_webfetch_is_network_and_denied(self):
         self.assertDenied(self.run_hook(self.event("WebFetch", {
@@ -479,8 +532,12 @@ class TestShippedExamples(unittest.TestCase):
                               .read_text())
         [group] = settings["hooks"]["PreToolUse"]
         matched = set(group["matcher"].split("|"))
-        self.assertTrue({"Bash", "Monitor", "Read", "Write", "Edit", "MultiEdit",
-                         "NotebookEdit", "WebFetch"} <= matched)
+        self.assertTrue({"Bash", "Monitor", "Read", "Grep", "Glob", "Write", "Edit",
+                         "MultiEdit", "NotebookEdit", "WebFetch"} <= matched)
+        # What the documentation tells people to paste is the same list.
+        for page in ("README.md", "README.es.md", "docs/AGENT_HOOKS.md",
+                     "docs/LEARNING.md"):
+            self.assertIn(f'"matcher": "{group["matcher"]}"', (REPO / page).read_text())
         [handler] = group["hooks"]
         self.assertEqual(handler["type"], "command")
         self.assertIn("vt-agent-firewall-hook", handler["command"])

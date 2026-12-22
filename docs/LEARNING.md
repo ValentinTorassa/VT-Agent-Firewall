@@ -29,14 +29,14 @@ is the whole settings block:
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|Monitor|Read|Write|Edit|MultiEdit|NotebookEdit|WebFetch",
+        "matcher": "Bash|Monitor|Read|Grep|Glob|Write|Edit|MultiEdit|NotebookEdit|WebFetch",
         "hooks": [{"type": "command", "timeout": 30, "statusMessage": "Agent firewall",
                    "command": "vt-agent-firewall-hook --policy \"$CLAUDE_PROJECT_DIR/.claude/agent-firewall.json\" --base-dir \"$CLAUDE_PROJECT_DIR\" --audit \"$HOME/.local/state/vt-agent-firewall/audit.jsonl\" --learn \"$HOME/.local/state/vt-agent-firewall/learn.jsonl\""}]
       }
     ],
     "PostToolUse": [
       {
-        "matcher": "Bash|Monitor|Read|Write|Edit|MultiEdit|NotebookEdit|WebFetch",
+        "matcher": "Bash|Monitor|Read|Grep|Glob|Write|Edit|MultiEdit|NotebookEdit|WebFetch",
         "hooks": [{"type": "command", "timeout": 30, "statusMessage": "Agent firewall (learning)",
                    "command": "vt-agent-firewall-hook --policy \"$CLAUDE_PROJECT_DIR/.claude/agent-firewall.json\" --base-dir \"$CLAUDE_PROJECT_DIR\" --audit \"$HOME/.local/state/vt-agent-firewall/audit.jsonl\" --learn \"$HOME/.local/state/vt-agent-firewall/learn.jsonl\""}]
       }
@@ -240,7 +240,7 @@ In short:
 | an MCP tool | `mcp_registry`, your decision | the firewall checks its paths, not what it does |
 
 **Unchanged.** Learning never relaxes `secret-egress`, `fs-protected`,
-`fs-sandbox`, `sh-paths`, `sh-recursive`, `sh-args`, `sh-syntax`,
+`fs-sandbox`, `fs-recursive`, `sh-paths`, `sh-recursive`, `sh-args`, `sh-syntax`,
 `net-deny-all`, `net-allowlist` or `unknown-tool`, and copies `sandbox_root`,
 `protected_paths`, `protected_names`, `secret_files`, `shell_forbidden_args`,
 `shell_exact`, `network`, `mcp_registry` and `apis` unchanged (`--drop-unused`

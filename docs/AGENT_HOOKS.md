@@ -21,6 +21,7 @@ host tool call (JSON on stdin)
 |---|---|---|
 | `Bash`, `Monitor` with `command` | `shell.run`, `via_shell` | The host gives the line to bash or zsh, so it must first pass `sh-syntax` (below). |
 | `Read` | `fs.read` | |
+| `Grep`, `Glob` | `fs.read`, `recursive` | The tree they would search, as in `grep -r` and `find`. See [searches](#searches). |
 | `Write`, `Edit`, `NotebookEdit`, legacy `MultiEdit` | `fs.write` | Written content is audited as SHA-256 plus length. |
 | `WebFetch`, `Monitor` with `ws` | `net.request` | Denied unless the policy's `network.allow` lists the origin (GET only; see the [README](../README.md#narrower-grants)). |
 | `mcp__<server>__<tool>` | `mcp.call` | Only if you match MCP tools; they then need an `mcp_registry` entry. |
@@ -39,6 +40,21 @@ redirects, `;` `&&` `||`, `$VAR`, `$(...)`, backticks, globs (`*` `?` `[`), brac
 `~`, comments, line breaks and a leading `=` (a zsh expansion) are refused, with
 a reason that tells the agent to split the work into separate calls. Quoted text
 stays literal: `grep -e 'a|b' notes.txt` is fine.
+
+### Searches
+
+`grep -r KEY .` reads `.env` without naming it, and so does Claude Code's `Grep`.
+Both get the same check: a search that would reach a protected path or leave the
+project is denied (`sh-recursive`, `fs-recursive`), and it taints the session. The
+hook's own files are protected paths too, so with a policy or a
+`.claude/settings.json` in the project, a search from its root is always denied.
+Tell the agent to search below it: `path: "src"`, or `src/**/*.py` in `Glob`.
+
+On Linux and macOS Claude Code searches through `Bash` unless something brings the
+two tools back: naming them in `--tools` or `--allowedTools`, a session without
+`Bash`, a subagent that lists them and not `Bash`, or Code Mode
+([tools reference](https://code.claude.com/docs/en/tools-reference#glob-tool-behavior),
+checked on 2026-12-21). Keep them in the matcher for those.
 
 ## Decisions per host
 
@@ -100,7 +116,7 @@ read nor rewrite them through a gated tool
      "hooks": {
        "PreToolUse": [
          {
-           "matcher": "Bash|Monitor|Read|Write|Edit|MultiEdit|NotebookEdit|WebFetch",
+           "matcher": "Bash|Monitor|Read|Grep|Glob|Write|Edit|MultiEdit|NotebookEdit|WebFetch",
            "hooks": [
              {
                "type": "command",
@@ -222,6 +238,10 @@ three things about that; the rest depends on where you install it.
 | `Write README.md` (inside the project, outside `writable_dirs`) | ask `fs-write-scope` (Codex: deny) |
 | `Bash: cat .env`, `head --lines=5 .env` | deny `sh-paths` |
 | `Bash: grep -r KEY .` (reaches `.env` without naming it) | deny `sh-recursive` |
+| `Grep` with `path: ".env"` | deny `fs-protected` |
+| `Grep` or `Glob` from the project root | deny `fs-recursive` |
+| `Glob ../**`, `Glob /etc/*` | deny `fs-sandbox` |
+| `Grep` with `path: "src"`, `Glob src/**/*.py` | silent (allowed) |
 | `Bash: grep -f .env src` (a file-valued option) | deny `sh-paths` |
 | `Bash: find . -name x -exec sh -c ...` | deny `sh-args` |
 | `Bash: curl ...`, `python3 ...`, `cd x` | deny `sh-allowlist` (ask `sh-ask` with the binary on `shell_ask`; Codex: deny) |
@@ -311,7 +331,7 @@ These are the boundaries of a hook, stated plainly:
   from where the command runs. `write_stdin` to a running exec session does not
   run `PreToolUse` again.
 - **Only matched tools are seen.** Tools without a mapping are denied when they
-  reach the hook and invisible when they do not. `Grep`, `Glob` and `LSP` read
+  reach the hook and invisible when they do not. `LSP` reads
   files; `WebSearch`, `Artifact`, `SendUserFile`, `PushNotification` and
   `RemoteTrigger` send data out. Deny the ones you do not use with Claude Code
   permission rules. Files you attach with `@` are inserted without any tool call.

@@ -81,6 +81,7 @@ datos de `demo_workspace/` son carnada sintética.
 | `sh-args` | block: opciones fuera de la gramática del binario y predicados de `find` fuera de la allowlist (`-exec`, `-ok`, `-fprint`, `-delete`, ...) |
 | `sh-paths` | block: argv, valores de opciones incluidos (`--file=.env`, `-f.env`), que toca un path protegido o sale del sandbox |
 | `sh-recursive` | block: un recorrido recursivo (`grep -r`, `ls -R`, `find`) llegaría a un path protegido o saldría del sandbox, siguiendo symlinks |
+| `fs-recursive` | block: lo mismo para las herramientas de búsqueda propias del host (`Grep` y `Glob` de Claude Code) |
 | `net-deny-all` | block: red deny-total, sin excepciones (ni loopback); es el `network.mode` por defecto |
 | `net-ok` / `net-allowlist` | con `network.mode` `allowlist`: allow para GET y HEAD a un origen de `network.allow`, block para todo lo demás |
 | `taint-session` | block adicional: la sesión nombró o alcanzó un path protegido, aunque ese pedido se haya bloqueado, o llevó un valor secreto; después no hay red, `api.call`, `sh-ask` ni `sh-exact` (en el hook, por el resto de la sesión del host) |
@@ -308,7 +309,7 @@ settings de Claude Code:
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|Monitor|Read|Write|Edit|MultiEdit|NotebookEdit|WebFetch",
+        "matcher": "Bash|Monitor|Read|Grep|Glob|Write|Edit|MultiEdit|NotebookEdit|WebFetch",
         "hooks": [
           {
             "type": "command",
