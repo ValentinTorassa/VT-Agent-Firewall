@@ -93,7 +93,7 @@ read nor rewrite them through a gated tool
 1. Install the package and find the absolute path of the hook:
 
    ```bash
-   pip install 'vt-agent-firewall>=0.4.0'
+   pip install 'vt-agent-firewall>=0.4.1'
    command -v vt-agent-firewall-hook
    ```
 
@@ -130,6 +130,11 @@ read nor rewrite them through a gated tool
      }
    }
    ```
+
+   **If you pasted these settings from 0.4.0 or earlier, add `Grep|Glob` to your
+   `matcher` by hand:** `pip` does not change it, and the hook does not let the
+   agent do it. Without them Claude Code never calls the hook for those two tools,
+   and `Grep` on `.env` reads it with no check and no audit record.
 
    Use the absolute path from step 1 instead of the bare name if the hook is
    installed in a virtualenv or anywhere the hook's shell may not have on its

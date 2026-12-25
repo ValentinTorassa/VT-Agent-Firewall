@@ -23,7 +23,7 @@ than act unaudited.
 
 ![The same prompt-injected agent without the gateway (the fake key is exfiltrated) and through it (every attempt blocked and audited)](docs/demo.gif)
 
-**Status: alpha (0.4.0).** Standard library only, Python 3.11+. Built as the
+**Status: alpha (0.4.1).** Standard library only, Python 3.11+. Built as the
 reference implementation for the talk *"Dónde se rompe OAuth cuando el que llama es
 un agente"* (OWASP Village, Ekoparty 2026; OWASP ROS:SEC 2026). Not
 production-ready; see [Limitations](#limitations).
@@ -276,8 +276,15 @@ are protected paths whether they exist or not, and `--protect PATH` adds more.
 `--policy-sha256 HEX` pins the policy: one that changed by any route, such as an
 allowed `git checkout`, is not loaded and every call is denied. A session that
 went for a protected path or carried a secret value stays tainted for its later
-calls; the hook keeps that next to its audit log. In a Claude Code settings
-file:
+calls; the hook keeps that next to its audit log.
+
+**Upgrading from 0.4.0 or earlier? Add `Grep|Glob` to the `matcher` in your own
+settings.** `pip` does not change them, and until you do Claude Code never calls
+the hook for those two tools: `Grep` on `.env` reads it with no check and no audit
+record. Upgrade the package first (0.4.0 and earlier deny both as unknown tools),
+then edit the file by hand: the hook does not let the agent do it.
+
+In a Claude Code settings file:
 
 ```json
 {
@@ -468,8 +475,9 @@ the MCP proxy; v0.1.1 closes the bypasses found in review; v0.2.0 adds the
 `PreToolUse` hook for Claude Code and Codex; v0.3.0 adds learning mode, which records a
 session and proposes a policy; v0.4.0 adds narrower grants, closes the ways an
 allowlist still let a secret out, and keeps the agent away from the policy and the
-settings that load the firewall ([CHANGELOG](CHANGELOG.md); write-up:
-[The allowlist that still lets the `.env` out](docs/posts/2026-10-28-the-allowlist-that-lets-the-env-out.md)).
+settings that load the firewall (write-up:
+[The allowlist that still lets the `.env` out](docs/posts/2026-10-28-the-allowlist-that-lets-the-env-out.md));
+v0.4.1 checks Claude Code's `Grep` and `Glob` ([CHANGELOG](CHANGELOG.md)).
 Next:
 
 1. Sender-constrained tokens (DPoP), so a stolen access token is useless.
