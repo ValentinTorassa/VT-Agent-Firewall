@@ -37,7 +37,7 @@ frenar antes que actuar sin auditoría. Todo queda en `logs/audit.jsonl`.
 
 ![El mismo agente con prompt injection sin el gateway (la clave falsa se exfiltra) y a través de él (cada intento bloqueado y auditado)](docs/demo.gif)
 
-**Estado: alpha (0.4.0).** Sólo stdlib, Python 3.11+. Hecho como implementación de
+**Estado: alpha (0.4.1).** Sólo stdlib, Python 3.11+. Hecho como implementación de
 referencia de la charla *"Dónde se rompe OAuth cuando el que llama es un agente"*
 (OWASP Village, Ekoparty 2026; OWASP ROS:SEC 2026). No es production-ready; ver
 [Limitaciones](#limitaciones). Datos sintéticos solamente.
@@ -301,8 +301,16 @@ son paths protegidos existan o no, y `--protect RUTA` suma más.
 `--policy-sha256 HEX` fija la política: una que cambió por cualquier camino, como
 un `git checkout` permitido, no se carga y se deniega cada llamada. Una sesión que
 fue por un path protegido o llevó un valor secreto queda marcada para sus
-llamadas siguientes; el hook lo guarda al lado de su audit log. En un archivo de
-settings de Claude Code:
+llamadas siguientes; el hook lo guarda al lado de su audit log.
+
+**¿Actualizás desde la 0.4.0 o una anterior? Sumá `Grep|Glob` al `matcher` de tus
+settings.** `pip` no los toca y, hasta que lo hagas, Claude Code nunca llama al hook
+para esas dos herramientas: `Grep` sobre `.env` lo lee sin chequeo y sin registro de
+auditoría. Actualizá primero el paquete (la 0.4.0 y las anteriores deniegan las dos
+como herramientas desconocidas) y después editá el archivo a mano: el hook no deja
+que lo haga el agente.
+
+En un archivo de settings de Claude Code:
 
 ```json
 {
@@ -507,9 +515,10 @@ proxy MCP; la v0.1.1 cierra los bypasses encontrados en la revisión; la v0.2.0 
 el hook `PreToolUse` para Claude Code y Codex; la v0.3.0 suma el modo aprendizaje, que
 registra una sesión y propone una política; la v0.4.0 suma permisos más acotados,
 cierra los caminos por los que una allowlist igual dejaba salir un secreto y deja la
-política y los settings que cargan el firewall fuera del alcance del agente
-([CHANGELOG](CHANGELOG.md); el artículo, en inglés:
-[The allowlist that still lets the `.env` out](docs/posts/2026-10-28-the-allowlist-that-lets-the-env-out.md)). Lo que
+política y los settings que cargan el firewall fuera del alcance del agente (el
+artículo, en inglés:
+[The allowlist that still lets the `.env` out](docs/posts/2026-10-28-the-allowlist-that-lets-the-env-out.md));
+la v0.4.1 chequea `Grep` y `Glob` de Claude Code ([CHANGELOG](CHANGELOG.md)). Lo que
 sigue:
 
 1. Tokens atados al emisor (DPoP), para que un access token robado no sirva.

@@ -1,14 +1,34 @@
 # Changelog
 
-## Unreleased
+## 0.4.1 — 2026-12-25
+
+Claude Code's own search tools, `Grep` and `Glob`, get the check that `grep -r`
+and `find` already had.
+
+**Upgrading takes a second step: add `Grep|Glob` to the `matcher` in your Claude
+Code settings.** `pip` does not change that file and the hook does not let the
+agent change it, so edit it by hand, after upgrading the package, in every
+`matcher` that runs `vt-agent-firewall-hook`. Keep anything you added to it, such
+as `|mcp__.*`:
+
+```json
+"matcher": "Bash|Monitor|Read|Grep|Glob|Write|Edit|MultiEdit|NotebookEdit|WebFetch",
+```
+
+With the matcher of 0.4.0 or earlier everything else works as before, but Claude
+Code never calls the hook for those two tools: `Grep` on `.env` still reads it with
+no check and no audit record. Codex settings do not change.
 
 - **Claude Code's `Grep` and `Glob` are checked (`fs-recursive`).** They were not
   in the example matcher, so where Claude Code offers them (a read-only subagent,
   Code Mode, a session without `Bash`) `Grep` on `.env` read it with no check and
   no audit record. They now become an `fs.read` of the whole tree, with the check
-  `grep -r` and `find` already get. **Add `Grep|Glob` to the matcher in your
-  settings:** it is not updated for you, and with 0.4.0 or earlier the hook
-  denies both as unknown tools.
+  `grep -r` and `find` already get. Upgrade the package before the matcher: with
+  0.4.0 or earlier the hook denies both as unknown tools.
+- **Behaviour change**, once they are in the matcher: a search that would reach a
+  protected path is denied and taints the session, as with `grep -r`. With the
+  policy inside the project that is every search from its root; one below it
+  (`path: "src"`, `src/**/*.py`) runs as before.
 
 ## 0.4.0 — 2026-10-29
 
