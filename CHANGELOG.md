@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.1 — 2026-12-24
+## 0.4.1 — 2026-12-25
 
 Claude Code's own search tools, `Grep` and `Glob`, get the check that `grep -r`
 and `find` already had.
