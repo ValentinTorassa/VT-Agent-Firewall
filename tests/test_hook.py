@@ -294,6 +294,42 @@ class TestClaudeCodeSearch(HookTestBase):
         self.assertEqual([(r["rule_id"], r["normalized"]["path"]) for r in self.records()][0],
                          ("fs-read-ok", str((self.ws / "normal").resolve())))
 
+    def test_a_leading_tilde_is_the_home_folder(self):
+        """Not a folder of the project called `~`. Here the project is in the home."""
+        (self.tmp / "other-project").mkdir()
+        mine = f"~/{self.ws.name}"
+        with mock.patch.dict(os.environ, {"HOME": str(self.tmp)}):
+            for tool, args in (("Grep", {"path": "~/other-project"}),
+                               ("Glob", {"path": "~/other-project"}),
+                               ("Glob", {"pattern": "~/other-project/**"}),
+                               ("Glob", {"pattern": "~/other-project/*", "path": "normal"}),
+                               ("Grep", {"path": "~"}), ("Glob", {"pattern": "~/*"}),
+                               ("Grep", {"path": "~root/x"}), ("Glob", {"pattern": "~root/*"})):
+                with self.subTest(tool=tool, **args):
+                    self.assertDenied(self.search(tool, **args), "fs-sandbox")
+            self.assertDenied(self.search("Grep", path=f"{mine}/.env"), "fs-protected")
+            self.assertDenied(self.search("Glob", pattern=f"{mine}/**"), "fs-recursive")
+            self.assertSilentAllow(self.search("Grep", path=f"{mine}/normal"))
+            self.assertSilentAllow(self.search("Glob", path=f"{mine}/normal"))
+            self.assertSilentAllow(self.search("Glob", pattern=f"{mine}/normal/**/*.txt"))
+
+    def test_a_home_folder_it_cannot_resolve_is_denied(self):
+        """Left as written it would be a folder inside the project."""
+        for spelled in ("~no-such-user/x", "~$notes.txt", "~\0/x"):
+            with self.subTest(spelled=spelled):
+                self.assertDenied(self.search("Grep", path=spelled), "parse-error")
+                self.assertDenied(self.search("Glob", pattern=spelled), "parse-error")
+        with mock.patch.dict(os.environ, {"HOME": "not/absolute"}):
+            self.assertDenied(self.search("Grep", path="~/x"), "parse-error")
+        with mock.patch.dict(os.environ), mock.patch("pwd.getpwuid", side_effect=KeyError):
+            os.environ.pop("HOME", None)
+            self.assertDenied(self.search("Glob", pattern="~/x/*"), "parse-error")
+        self.assertEqual({r["rule_id"] for r in self.records()}, {"parse-error"})
+        # A file whose name starts with a tilde is still reached through its folder.
+        (self.ws / "normal" / "~$notes.txt").write_text("KEY\n")
+        self.assertSilentAllow(self.search("Grep", path="normal/~$notes.txt"))
+        self.assertSilentAllow(self.search("Glob", path="normal", pattern="**/~$*.txt"))
+
     def test_a_search_it_cannot_place_is_denied(self):
         self.assertDenied(self.search("Glob", pattern="normal/*/../../.env"), "parse-error")
         self.assertDenied(self.search("Glob", pattern="{..,normal}/*"), "parse-error")

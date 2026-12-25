@@ -210,7 +210,8 @@ def search_root(tool: str, args: dict) -> str:
 
     A Glob pattern can move it. The names before its first wildcard are part of
     the root: `src/**/*.py` looks in `src`, `/etc/*` outside the project. A `..`
-    after a wildcard would leave from a place that is not known here.
+    after a wildcard would leave from a place that is not known here. A leading
+    `~` is the home folder in both.
 
     Grep's `glob` and `type` only narrow the search and are not weighed, like
     `--include` in `grep -r`.
@@ -220,13 +221,31 @@ def search_root(tool: str, args: dict) -> str:
         path = "."
     elif not isinstance(path, str):
         raise Refusal(f"{tool}: tool_input.path must be a string")
+    path = _home(tool, "path", path or ".")
     if tool == "Grep":
-        return path or "."
-    parts = Path(_string(tool, args, "pattern")).parts
+        return path
+    parts = Path(_home(tool, "pattern", _string(tool, args, "pattern"))).parts
     fixed = list(itertools.takewhile(lambda part: not set(part) & set("*?[]{}()\\"), parts))
     if any(".." in part for part in parts[len(fixed):]):
         raise Refusal("Glob: the pattern has `..` after a wildcard")
-    return os.path.join(path or ".", *fixed)
+    return os.path.join(path, *fixed)
+
+
+def _home(tool: str, key: str, spelled: str) -> str:
+    """Expand a leading `~`, as the policy does for MCP paths: Claude Code's docs
+    promise hooks an expanded path for Read, Write and Edit only. One that does
+    not lead to an absolute path is refused; as written it would be a folder of
+    the project."""
+    if not spelled.startswith("~"):
+        return spelled
+    try:
+        path = os.path.expanduser(spelled)
+    except ValueError:           # a NUL in the user name
+        path = spelled
+    if not os.path.isabs(path):
+        raise Refusal(f"{tool}: tool_input.{key} starts with `~`, and no home folder "
+                      f"is known for it")
+    return path
 
 
 def patch_paths(patch: str) -> list[str]:
