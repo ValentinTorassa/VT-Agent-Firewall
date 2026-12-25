@@ -221,21 +221,28 @@ def search_root(tool: str, args: dict) -> str:
         path = "."
     elif not isinstance(path, str):
         raise Refusal(f"{tool}: tool_input.path must be a string")
-    path = _home(tool, "path", path or ".")
+    path = _host_path(tool, "path", path or ".")
     if tool == "Grep":
         return path
-    parts = Path(_home(tool, "pattern", _string(tool, args, "pattern"))).parts
+    parts = Path(_host_path(tool, "pattern", _string(tool, args, "pattern"))).parts
     fixed = list(itertools.takewhile(lambda part: not set(part) & set("*?[]{}()\\"), parts))
     if any(".." in part for part in parts[len(fixed):]):
         raise Refusal("Glob: the pattern has `..` after a wildcard")
     return os.path.join(path, *fixed)
 
 
-def _home(tool: str, key: str, spelled: str) -> str:
-    """Expand a leading `~`, as the policy does for MCP paths: Claude Code's docs
-    promise hooks an expanded path for Read, Write and Edit only. One that does
-    not lead to an absolute path is refused; as written it would be a folder of
-    the project."""
+def _host_path(tool: str, key: str, spelled: str) -> str:
+    """A search path as the host may read it: Claude Code's docs promise hooks an
+    expanded path for Read, Write and Edit only.
+
+    Whitespace at either end is refused, since a host that drops it would search
+    another place. A leading `~` is expanded, as the policy does for MCP paths.
+    One that does not lead to an absolute path is refused; as written it would be
+    a folder of the project.
+    """
+    # U+FEFF too: JavaScript's trim() drops it, and isspace() does not know it.
+    if any(c.isspace() or c == "\ufeff" for c in (spelled[:1], spelled[-1:])):
+        raise Refusal(f"{tool}: tool_input.{key} starts or ends with whitespace")
     if not spelled.startswith("~"):
         return spelled
     try:
