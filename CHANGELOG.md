@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.2 — 2026-12-31
 
 Security fixes. The decision changes only for requests that reach a protected
 path or leave the sandbox, and for writes outside `writable_dirs`.
