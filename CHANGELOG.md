@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+Security fixes. The decision changes only for requests that reach a protected
+path or leave the sandbox, and for writes outside `writable_dirs`.
+
+- `grep -d` and `--directories` count as a recursive walk with any value other
+  than `read` and `skip`.
+- A path with `..` after a symlink is checked as the kernel opens it and as a
+  program that drops the `..` by name first does (`fs.read`, `fs.write`, MCP).
+- `file:` URIs in MCP arguments and resources are read as URL parsers read them:
+  the scheme in any case, percent-encoding, a query or a fragment.
+- The MCP proxy relays only the members of a JSON-RPC message.
+- Approval prompts and the hook's reasons write control characters and direction
+  overrides as escapes.
+
 ## 0.4.1 — 2026-12-25
 
 Claude Code's own search tools, `Grep` and `Glob`, get the check that `grep -r`
