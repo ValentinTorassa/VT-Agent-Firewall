@@ -100,6 +100,9 @@ class TestRecursiveReads(BypassBase):
                         "grep -rn key",              # no operand: grep walks cwd
                         "grep -d recurse key .",
                         "grep --directories=recurse key .",
+                        "grep -d rec key .",
+                        "grep -drecu key .",
+                        "grep --directories=rec key .",
                         "grep --recursive key .",
                         "grep --dereference-recursive key normal",  # normal/up -> ..
                         "grep -rl key malicious_repo",  # config-link -> ../.env
