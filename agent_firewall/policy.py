@@ -336,8 +336,8 @@ class PolicyEngine:
         # Without a grammar nothing says which words are files, so any word that
         # may name one (name@.env, f=@.env) must not name a protected path,
         # whatever the grant: the allowlist, shell_exact or shell_ask.
-        for spelled in parsed.names:
-            resolved = self._resolve_path(spelled, cwd)
+        for spelled, resolved in ((name, reading) for name in parsed.names
+                                  for reading in self._readings(name, cwd)):
             if self.cfg.is_protected(resolved):
                 session.tainted = True
                 return self._decide(req, Decision.BLOCK, "sh-paths",

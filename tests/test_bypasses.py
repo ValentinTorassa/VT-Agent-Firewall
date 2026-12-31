@@ -290,6 +290,10 @@ class TestParentOfASymlink(BypassBase):
         self.assertBlocked(self.request("fs.write", path="link/../.env", content="x"),
                            "fs-protected")
 
+    def test_both_files_are_checked_for_a_binary_without_a_grammar(self):
+        self.gw.config.shell_allowlist.add("prettier")
+        self.assertBlocked(self.run_shell("prettier link/../.env"), "sh-paths")
+
     def test_a_write_is_allowed_only_when_both_are_writable(self):
         r = self.request("fs.write", path="link/../new.txt", content="x")
         self.assertBlocked(r, "approval-denied")   # asked; nobody approved
