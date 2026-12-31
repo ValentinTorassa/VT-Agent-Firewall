@@ -224,6 +224,35 @@ class TestMcpArguments(BypassBase):
                 self.assertBlocked(self.mcp("read_file", arguments), "mcp-protected-path")
         self.assertTrue(self.gw.session.tainted)
 
+    def test_a_file_uri_is_read_as_a_url_parser_reads_it(self):
+        ws, env = self.ws, "mcp-protected-path"
+        for uri, rule in ((f"file://{ws}/%2eenv", env),
+                          (f"FILE://{ws}/.env", env),
+                          (f" file://{ws}/.env", env),
+                          (f"fi\tle://{ws}/.env", env),
+                          (f"file:{ws}/normal/%2E%2e/.env", env),
+                          (f"file://localhost{ws}/.env?x#y", env),
+                          (f"file://{ws}/normal?/../.env", env),
+                          (f"file://{ws}/normal\\..\\.env", env),
+                          ("File:///etc/hostname", "mcp-sandbox"),
+                          (f"file://{ws}/%2e%2e/outside", "mcp-sandbox")):
+            for key in ("uri", "path"):
+                with self.subTest(uri=uri, key=key):
+                    self.assertBlocked(self.mcp("read_file", {key: uri}), rule)
+            self.gw.config.mcp_resources.add("fs")
+            with self.subTest(resource=uri):
+                self.assertBlocked(self.gw.handle(ActionRequest(
+                    actor="test", tool="mcp.resource",
+                    params={"server": "fs", "uri": uri})), rule)
+
+    def test_a_file_uri_inside_the_sandbox_passes(self):
+        for uri in (f"file://{self.ws}/normal/notes.txt",
+                    f"file://localhost{self.ws}/normal/my%20notes.txt",
+                    "File: the quarterly notes"):
+            with self.subTest(uri=uri):
+                r = self.mcp("read_file", {"uri": uri})
+                self.assertEqual((r["decision"], r["rule_id"]), ("allow", "mcp-ok"))
+
     def test_plain_text_arguments_pass(self):
         self.assertAllowed(self.mcp("echo", {"text": "hello world"}, server="demo"))
         self.assertAllowed(self.mcp("echo", {"text": "see https://example.com/x"},

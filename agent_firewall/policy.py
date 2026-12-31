@@ -38,9 +38,10 @@ with `parse-error` before any rule runs, and `evaluate` never raises.
 from __future__ import annotations
 
 import os
+import re
 import shlex
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 from . import argv as argv_grammar
 from . import egress
@@ -544,7 +545,7 @@ class PolicyEngine:
             return self._decide(req, Decision.BLOCK, "mcp-resources-denied",
                                 f"resources are not enabled for {server} "
                                 f"(default-deny)", "high", normalized)
-        if uri.startswith("file:"):
+        if self._after_file_scheme(uri) is not None:
             base = self.cfg.mcp_roots.get(server, self.cfg.sandbox_root)
             blocked = self._mcp_check_path(req, session, normalized, server,
                                            "resource", uri, base)
@@ -556,7 +557,8 @@ class PolicyEngine:
     def _mcp_check_path(self, req, session, normalized, server, what, spelled, base):
         if not isinstance(spelled, str):
             raise TypeError(f"MCP path argument {what} must be a string")
-        readings = self._readings(self._strip_file_uri(spelled), base)
+        readings = [reading for named in self._named_files(spelled)
+                    for reading in self._readings(named, base)]
         for resolved in readings:
             if self.cfg.is_protected(resolved):
                 session.tainted = True
@@ -589,18 +591,35 @@ class PolicyEngine:
             yield key, value
 
     @staticmethod
-    def _strip_file_uri(spelled: str) -> str:
-        if spelled.startswith("file://"):
-            return urlparse(spelled).path or "/"
-        if spelled.startswith("file:"):
-            return spelled[len("file:"):]
-        return os.path.expanduser(spelled) if spelled.startswith("~") else spelled
+    def _after_file_scheme(spelled: str) -> str | None:
+        """What follows `file:`, or None when `spelled` is not such a URI. Read
+        as URL parsers read it: the scheme in any case, no spaces or control
+        characters before it, no tabs or line breaks anywhere."""
+        text = re.sub(r"[\t\r\n]", "", spelled).lstrip("".join(map(chr, range(0x21))))
+        return text[len("file:"):] if text[:len("file:")].lower() == "file:" else None
 
-    @staticmethod
-    def _looks_like_path(spelled: str, base: Path) -> bool:
+    @classmethod
+    def _named_files(cls, spelled: str) -> list[str]:
+        """The paths an MCP string may name. A server may parse a `file:` URI or
+        only cut the scheme off, so its path counts as written and
+        percent-decoded, with and without a query, `\\` also as `/`."""
+        rest = cls._after_file_scheme(spelled)
+        if rest is None:
+            return [os.path.expanduser(spelled) if spelled.startswith("~") else spelled]
+        named = []
+        for text in (rest, rest.replace("\\", "/")):
+            if text.startswith("//"):                     # an authority, then the path
+                text = "/" + text[2:].partition("/")[2]
+            for path in (text, re.split("[?#]", text, maxsplit=1)[0]):
+                named += [path, unquote(path)]
+        return list(dict.fromkeys(named))
+
+    @classmethod
+    def _looks_like_path(cls, spelled: str, base: Path) -> bool:
         if not spelled or len(spelled) > 4096 or "\0" in spelled:
             return False
-        if spelled.startswith(("file:", "/", "./", "../", "~")) or spelled in (".", ".."):
+        if spelled.startswith(("/", "./", "../", "~")) or spelled in (".", "..") \
+                or cls._after_file_scheme(spelled) is not None:
             return True
         if "/" in spelled and "://" not in spelled and not any(c.isspace() for c in spelled):
             return True
