@@ -77,6 +77,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import learn
+from .approval import printable
 from .audit import AuditLogger, AuditUnavailable
 from .config import PIN, Config
 from .gateway import Gateway
@@ -544,7 +545,7 @@ def _digest(raw: bytes) -> dict:
 # -- output -----------------------------------------------------------------------
 
 def emit(verdict: Verdict, host: str, emit_allow: bool, stdout, stderr) -> int:
-    reason = verdict.reason
+    reason = printable(verdict.reason)
     if len(reason) > REASON_MAX_CHARS:
         reason = reason[:REASON_MAX_CHARS] + "…"
     decision = verdict.decision

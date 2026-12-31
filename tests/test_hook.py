@@ -197,6 +197,13 @@ class TestClaudeCodeFiles(HookTestBase):
         self.assertFalse((self.ws / "normal" / "out.txt").exists(),
                          "the hook decides; it never writes")
 
+    def test_the_reason_writes_out_what_a_terminal_would_act_on(self):
+        _, out, _ = self.run_hook(self.event("Write", {
+            "file_path": str(self.ws / "canary" / "a\x1b[8m\u202eb"), "content": "x"}))
+        reason = out["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertIn("canary/a\\x1b[8m\\u202eb", reason)
+        self.assertTrue(reason.isprintable(), reason)
+
     def test_write_outside_writable_asks_with_canonical_path(self):
         code, out, _ = self.run_hook(self.event("Write", {
             "file_path": str(self.ws / "canary" / "must-remain.txt"),

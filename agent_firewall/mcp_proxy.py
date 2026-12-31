@@ -59,6 +59,7 @@ import uuid
 from pathlib import Path
 
 from . import learn
+from .approval import printable
 from .gateway import Gateway
 from .models import ActionRequest
 
@@ -409,7 +410,7 @@ class TtyApprover:
         try:
             with open("/dev/tty", "r+") as tty:
                 tty.write(f"\n=== AGENT FIREWALL: APPROVAL REQUIRED ===\n"
-                          f"rule:   {decision.rule_id} ({decision.reason})\n"
+                          f"rule:   {decision.rule_id} ({printable(decision.reason)})\n"
                           f"action: {decision.normalized}\napprove? [y/N] ")
                 tty.flush()
                 return tty.readline().strip().lower() in ("y", "yes")

@@ -13,13 +13,21 @@ import sys
 from .models import PolicyDecision
 
 
+def printable(text: str) -> str:
+    """`text` with every character that is not drawn as itself (controls,
+    escape sequences, direction overrides) written as a Python escape. The
+    request chooses part of a reason: it must not redraw or hide the prompt."""
+    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii")
+                   for c in text)
+
+
 class TerminalApprover:
     def __init__(self, timeout_sec: int = 30):
         self.timeout_sec = timeout_sec
 
     def approve(self, decision: PolicyDecision) -> bool:
         print("\n=== HUMAN APPROVAL REQUIRED ===")
-        print(f"rule:   {decision.rule_id} ({decision.reason})")
+        print(f"rule:   {decision.rule_id} ({printable(decision.reason)})")
         print(f"tool:   {decision.request.tool}")
         print(f"action: {decision.normalized}")
         if not sys.stdin.isatty():
