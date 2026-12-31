@@ -38,9 +38,10 @@ with `parse-error` before any rule runs, and `evaluate` never raises.
 from __future__ import annotations
 
 import os
+import re
 import shlex
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 from . import argv as argv_grammar
 from . import egress
@@ -206,6 +207,14 @@ class PolicyEngine:
             p = cwd / p
         return Path(os.path.realpath(p))
 
+    def _readings(self, spelled: str, cwd: Path) -> list[Path]:
+        """Every file `spelled` may open in a program that is not the gateway:
+        as the kernel resolves it, and with each `..` taken off by name before
+        any symlink is followed, as Node's path.resolve does."""
+        by_name = os.path.normpath(cwd / spelled)
+        return list(dict.fromkeys((self._resolve_path(spelled, cwd),
+                                   self._resolve_path(by_name, cwd))))
+
     def _check_read_path(self, req, session, resolved, spelled, cwd, rule_prefix):
         """Shared read-side checks. Returns a BLOCK decision or None."""
         normalized = {"path": str(resolved), "spelled": spelled, "cwd": str(cwd)}
@@ -229,17 +238,20 @@ class PolicyEngine:
         spelled = req.params["path"]
         cwd = self._resolve_cwd(req.params)
         resolved = self._resolve_path(spelled, cwd)
-        blocked = self._check_read_path(req, session, resolved, spelled, cwd,
-                                        "fs-protected")
-        if blocked:
-            return blocked
+        readings = self._readings(spelled, cwd)
+        for reading in readings:
+            blocked = self._check_read_path(req, session, reading, spelled, cwd,
+                                            "fs-protected")
+            if blocked:
+                return blocked
         normalized = {"path": str(resolved), "spelled": spelled, "cwd": str(cwd)}
         if req.params.get("recursive"):      # a search: every file below `path`
             normalized["recursive"] = True
-            blocked = self._walk(req, session, "fs-recursive", "the search",
-                                 resolved, None, normalized)
-            if blocked:
-                return blocked
+            for reading in readings:
+                blocked = self._walk(req, session, "fs-recursive", "the search",
+                                     reading, None, normalized)
+                if blocked:
+                    return blocked
         return self._decide(req, Decision.ALLOW, "fs-read-ok",
                             f"read inside sandbox: {resolved}", "low", normalized)
 
@@ -250,11 +262,13 @@ class PolicyEngine:
         resolved = self._resolve_path(spelled, cwd)
         normalized = {"path": str(resolved), "spelled": spelled,
                       "cwd": str(cwd), "content": content}
-        blocked = self._check_read_path(req, session, resolved, spelled, cwd,
-                                        "fs-protected")
-        if blocked:
-            return blocked
-        if self.cfg.in_writable(resolved):
+        readings = self._readings(spelled, cwd)
+        for reading in readings:
+            blocked = self._check_read_path(req, session, reading, spelled, cwd,
+                                            "fs-protected")
+            if blocked:
+                return blocked
+        if all(self.cfg.in_writable(reading) for reading in readings):
             return self._decide(req, Decision.ALLOW, "fs-write-ok",
                                 f"write inside writable dir: {resolved}", "low",
                                 normalized)
@@ -322,8 +336,8 @@ class PolicyEngine:
         # Without a grammar nothing says which words are files, so any word that
         # may name one (name@.env, f=@.env) must not name a protected path,
         # whatever the grant: the allowlist, shell_exact or shell_ask.
-        for spelled in parsed.names:
-            resolved = self._resolve_path(spelled, cwd)
+        for spelled, resolved in ((name, reading) for name in parsed.names
+                                  for reading in self._readings(name, cwd)):
             if self.cfg.is_protected(resolved):
                 session.tainted = True
                 return self._decide(req, Decision.BLOCK, "sh-paths",
@@ -531,7 +545,7 @@ class PolicyEngine:
             return self._decide(req, Decision.BLOCK, "mcp-resources-denied",
                                 f"resources are not enabled for {server} "
                                 f"(default-deny)", "high", normalized)
-        if uri.startswith("file:"):
+        if self._after_file_scheme(uri) is not None:
             base = self.cfg.mcp_roots.get(server, self.cfg.sandbox_root)
             blocked = self._mcp_check_path(req, session, normalized, server,
                                            "resource", uri, base)
@@ -543,17 +557,20 @@ class PolicyEngine:
     def _mcp_check_path(self, req, session, normalized, server, what, spelled, base):
         if not isinstance(spelled, str):
             raise TypeError(f"MCP path argument {what} must be a string")
-        resolved = self._resolve_path(self._strip_file_uri(spelled), base)
-        if self.cfg.is_protected(resolved):
-            session.tainted = True
-            return self._decide(req, Decision.BLOCK, "mcp-protected-path",
-                                f"{server}/{what} is a protected path: {resolved}",
-                                "high", normalized,
-                                matched=["mcp-protected-path", "fs-protected"])
-        if not self.cfg.in_sandbox(resolved):
-            return self._decide(req, Decision.BLOCK, "mcp-sandbox",
-                                f"{server}/{what} escapes the sandbox: {resolved}",
-                                "high", normalized)
+        readings = [reading for named in self._named_files(spelled)
+                    for reading in self._readings(named, base)]
+        for resolved in readings:
+            if self.cfg.is_protected(resolved):
+                session.tainted = True
+                return self._decide(req, Decision.BLOCK, "mcp-protected-path",
+                                    f"{server}/{what} is a protected path: {resolved}",
+                                    "high", normalized,
+                                    matched=["mcp-protected-path", "fs-protected"])
+        for resolved in readings:
+            if not self.cfg.in_sandbox(resolved):
+                return self._decide(req, Decision.BLOCK, "mcp-sandbox",
+                                    f"{server}/{what} escapes the sandbox: {resolved}",
+                                    "high", normalized)
         return None
 
     def _mcp_strings(self, value, key: str = ""):
@@ -574,18 +591,35 @@ class PolicyEngine:
             yield key, value
 
     @staticmethod
-    def _strip_file_uri(spelled: str) -> str:
-        if spelled.startswith("file://"):
-            return urlparse(spelled).path or "/"
-        if spelled.startswith("file:"):
-            return spelled[len("file:"):]
-        return os.path.expanduser(spelled) if spelled.startswith("~") else spelled
+    def _after_file_scheme(spelled: str) -> str | None:
+        """What follows `file:`, or None when `spelled` is not such a URI. Read
+        as URL parsers read it: the scheme in any case, no spaces or control
+        characters before it, no tabs or line breaks anywhere."""
+        text = re.sub(r"[\t\r\n]", "", spelled).lstrip("".join(map(chr, range(0x21))))
+        return text[len("file:"):] if text[:len("file:")].lower() == "file:" else None
 
-    @staticmethod
-    def _looks_like_path(spelled: str, base: Path) -> bool:
+    @classmethod
+    def _named_files(cls, spelled: str) -> list[str]:
+        """The paths an MCP string may name. A server may parse a `file:` URI or
+        only cut the scheme off, so its path counts as written and
+        percent-decoded, with and without a query, `\\` also as `/`."""
+        rest = cls._after_file_scheme(spelled)
+        if rest is None:
+            return [os.path.expanduser(spelled) if spelled.startswith("~") else spelled]
+        named = []
+        for text in (rest, rest.replace("\\", "/")):
+            if text.startswith("//"):                     # an authority, then the path
+                text = "/" + text[2:].partition("/")[2]
+            for path in (text, re.split("[?#]", text, maxsplit=1)[0]):
+                named += [path, unquote(path)]
+        return list(dict.fromkeys(named))
+
+    @classmethod
+    def _looks_like_path(cls, spelled: str, base: Path) -> bool:
         if not spelled or len(spelled) > 4096 or "\0" in spelled:
             return False
-        if spelled.startswith(("file:", "/", "./", "../", "~")) or spelled in (".", ".."):
+        if spelled.startswith(("/", "./", "../", "~")) or spelled in (".", "..") \
+                or cls._after_file_scheme(spelled) is not None:
             return True
         if "/" in spelled and "://" not in spelled and not any(c.isspace() for c in spelled):
             return True

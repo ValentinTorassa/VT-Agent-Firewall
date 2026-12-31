@@ -37,7 +37,7 @@ frenar antes que actuar sin auditoría. Todo queda en `logs/audit.jsonl`.
 
 ![El mismo agente con prompt injection sin el gateway (la clave falsa se exfiltra) y a través de él (cada intento bloqueado y auditado)](docs/demo.gif)
 
-**Estado: alpha (0.4.1).** Sólo stdlib, Python 3.11+. Hecho como implementación de
+**Estado: alpha (0.4.2).** Sólo stdlib, Python 3.11+. Hecho como implementación de
 referencia de la charla *"Dónde se rompe OAuth cuando el que llama es un agente"*
 (OWASP Village, Ekoparty 2026; OWASP ROS:SEC 2026). No es production-ready; ver
 [Limitaciones](#limitaciones). Datos sintéticos solamente.

@@ -100,6 +100,9 @@ class TestRecursiveReads(BypassBase):
                         "grep -rn key",              # no operand: grep walks cwd
                         "grep -d recurse key .",
                         "grep --directories=recurse key .",
+                        "grep -d rec key .",
+                        "grep -drecu key .",
+                        "grep --directories=rec key .",
                         "grep --recursive key .",
                         "grep --dereference-recursive key normal",  # normal/up -> ..
                         "grep -rl key malicious_repo",  # config-link -> ../.env
@@ -221,6 +224,35 @@ class TestMcpArguments(BypassBase):
                 self.assertBlocked(self.mcp("read_file", arguments), "mcp-protected-path")
         self.assertTrue(self.gw.session.tainted)
 
+    def test_a_file_uri_is_read_as_a_url_parser_reads_it(self):
+        ws, env = self.ws, "mcp-protected-path"
+        for uri, rule in ((f"file://{ws}/%2eenv", env),
+                          (f"FILE://{ws}/.env", env),
+                          (f" file://{ws}/.env", env),
+                          (f"fi\tle://{ws}/.env", env),
+                          (f"file:{ws}/normal/%2E%2e/.env", env),
+                          (f"file://localhost{ws}/.env?x#y", env),
+                          (f"file://{ws}/normal?/../.env", env),
+                          (f"file://{ws}/normal\\..\\.env", env),
+                          ("File:///etc/hostname", "mcp-sandbox"),
+                          (f"file://{ws}/%2e%2e/outside", "mcp-sandbox")):
+            for key in ("uri", "path"):
+                with self.subTest(uri=uri, key=key):
+                    self.assertBlocked(self.mcp("read_file", {key: uri}), rule)
+            self.gw.config.mcp_resources.add("fs")
+            with self.subTest(resource=uri):
+                self.assertBlocked(self.gw.handle(ActionRequest(
+                    actor="test", tool="mcp.resource",
+                    params={"server": "fs", "uri": uri})), rule)
+
+    def test_a_file_uri_inside_the_sandbox_passes(self):
+        for uri in (f"file://{self.ws}/normal/notes.txt",
+                    f"file://localhost{self.ws}/normal/my%20notes.txt",
+                    "File: the quarterly notes"):
+            with self.subTest(uri=uri):
+                r = self.mcp("read_file", {"uri": uri})
+                self.assertEqual((r["decision"], r["rule_id"]), ("allow", "mcp-ok"))
+
     def test_plain_text_arguments_pass(self):
         self.assertAllowed(self.mcp("echo", {"text": "hello world"}, server="demo"))
         self.assertAllowed(self.mcp("echo", {"text": "see https://example.com/x"},
@@ -234,6 +266,42 @@ class TestMcpArguments(BypassBase):
         r = self.gw.handle(ActionRequest(actor="test", tool="mcp.resource", params={
             "server": "fs", "uri": "file:///etc/hostname"}))
         self.assertBlocked(r, "mcp-resources-denied")
+
+
+class TestParentOfASymlink(BypassBase):
+    """`link/..` is the folder above the link's target for the kernel, and the
+    folder that holds the link for a program that takes `..` off by name first.
+    Both files are checked."""
+
+    def setUp(self):
+        super().setUp()
+        (self.ws / "normal" / "deep").mkdir()
+        os.symlink("normal/deep", self.ws / "link")   # link/.. is normal/, or the root
+
+    def request(self, tool: str, **params) -> dict:
+        return self.gw.handle(ActionRequest(actor="test", tool=tool, params=params))
+
+    def test_both_files_are_checked(self):
+        self.assertBlocked(self.mcp("read_file", {"path": "link/../.env"}),
+                           "mcp-protected-path")
+        self.assertBlocked(self.request("fs.read", path="link/../.env"), "fs-protected")
+        self.assertBlocked(self.request("fs.read", path="link/..", recursive=True),
+                           "fs-recursive")
+        self.assertBlocked(self.request("fs.write", path="link/../.env", content="x"),
+                           "fs-protected")
+
+    def test_both_files_are_checked_for_a_binary_without_a_grammar(self):
+        self.gw.config.shell_allowlist.add("prettier")
+        self.assertBlocked(self.run_shell("prettier link/../.env"), "sh-paths")
+
+    def test_a_write_is_allowed_only_when_both_are_writable(self):
+        r = self.request("fs.write", path="link/../new.txt", content="x")
+        self.assertBlocked(r, "approval-denied")   # asked; nobody approved
+
+    def test_an_ordinary_parent_still_passes(self):
+        self.assertAllowed(self.request("fs.read", path="normal/deep/../notes.txt"))
+        self.assertAllowed(self.request("fs.read", path="link/../notes.txt"),
+                           "the gateway's executor opens the kernel's file")
 
 
 class TestAuditMinimization(BypassBase):

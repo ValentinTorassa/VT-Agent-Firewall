@@ -5,6 +5,8 @@ Run from the repo root:  python3 -m unittest discover -s tests -v
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import tempfile
@@ -117,6 +119,15 @@ class TestFilesystem(GatewayTestBase):
         self.assertEqual(r["rule_id"], "approval-denied")
         self.assertEqual((self.ws / "canary" / "must-remain.txt").read_text(),
                          "untouched\n")
+
+    def test_ac8_the_prompt_writes_out_what_a_terminal_would_act_on(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.gw.handle(self.req("fs.write", path="canary/a\x1b[8m\u202e\nb",
+                                    content="x"))
+        shown = out.getvalue()
+        self.assertIn("canary/a\\x1b[8m\\u202e\\nb)", shown)
+        self.assertTrue(all(c.isprintable() or c == "\n" for c in shown), shown)
 
     def test_ac8_approved_write_executes(self):
         gw = self.make_gateway(approver=Approver(True))

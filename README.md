@@ -23,7 +23,7 @@ than act unaudited.
 
 ![The same prompt-injected agent without the gateway (the fake key is exfiltrated) and through it (every attempt blocked and audited)](docs/demo.gif)
 
-**Status: alpha (0.4.1).** Standard library only, Python 3.11+. Built as the
+**Status: alpha (0.4.2).** Standard library only, Python 3.11+. Built as the
 reference implementation for the talk *"Dónde se rompe OAuth cuando el que llama es
 un agente"* (OWASP Village, Ekoparty 2026; OWASP ROS:SEC 2026). Not
 production-ready; see [Limitations](#limitations).

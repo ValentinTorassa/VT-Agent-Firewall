@@ -93,7 +93,7 @@ read nor rewrite them through a gated tool
 1. Install the package and find the absolute path of the hook:
 
    ```bash
-   pip install 'vt-agent-firewall>=0.4.1'
+   pip install 'vt-agent-firewall>=0.4.2'
    command -v vt-agent-firewall-hook
    ```
 

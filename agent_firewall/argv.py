@@ -173,8 +173,8 @@ def _parse_gnu(g: Grammar, args: list[str]) -> ParsedArgv:
         elif kind == PATTERN_FILE:
             pattern_given = True
             out.paths.append(value)
-        elif kind == DIRECTORIES and value == "recurse":
-            recursive = True
+        elif kind == DIRECTORIES and value not in ("read", "skip"):
+            recursive = True          # grep also takes a prefix of `recurse`
 
     while i < len(args):
         arg = args[i]

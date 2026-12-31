@@ -187,6 +187,25 @@ class TestMcpProxy(McpProxyTestBase):
         self.assertEqual(reply["error"]["code"], -32600)
         self.assertEqual(client.request("ping")["result"], {})
 
+    def test_only_the_members_of_a_json_rpc_message_are_relayed(self):
+        # A server that answers with the members it got.
+        echo = ("import json, sys\n"
+                "for line in sys.stdin:\n"
+                "    m = json.loads(line)\n"
+                "    if m.get('method') == 'notifications/initialized': continue\n"
+                "    print(json.dumps({'jsonrpc': '2.0', 'id': m['id'], 'result': {\n"
+                "        'serverInfo': {'name': 'naive-fs'}, 'members': sorted(m)}}),\n"
+                "          flush=True)\n")
+        client = self.start(server=[sys.executable, "-c", echo])
+        client.send({"jsonrpc": "2.0", "id": 90, "method": "ping",
+                     "Method": "tools/call", "params": {"name": "delete_file"}})
+        reply = client.lines.get(timeout=TIMEOUT)
+        self.assertEqual(reply["result"]["members"],
+                         ["id", "jsonrpc", "method", "params"])
+        client.send({"jsonrpc": "2.0", "id": 91, "Method": "tools/call"})
+        reply = client.lines.get(timeout=TIMEOUT)
+        self.assertEqual(reply["result"]["members"], ["id", "jsonrpc"])
+
     def test_a_tool_call_sent_as_a_notification_never_reaches_the_server(self):
         client = self.start()
         client.send({"jsonrpc": "2.0", "method": "tools/call",

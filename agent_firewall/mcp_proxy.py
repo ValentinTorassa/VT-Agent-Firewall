@@ -59,6 +59,7 @@ import uuid
 from pathlib import Path
 
 from . import learn
+from .approval import printable
 from .gateway import Gateway
 from .models import ActionRequest
 
@@ -262,6 +263,9 @@ class McpProxy:
         "initialize", "ping", "prompts/list", "prompts/get", "completion/complete",
         "logging/setLevel",
     })
+    # The members of a JSON-RPC message. Nothing else is relayed: some servers
+    # match names without case, and would read `Method` as `method`.
+    MEMBERS = ("jsonrpc", "id", "method", "params", "result", "error")
     GATED_METHODS = frozenset({"tools/call", "resources/read"})
     RESOURCE_METHODS = frozenset({
         "resources/list", "resources/templates/list", "resources/subscribe",
@@ -279,6 +283,7 @@ class McpProxy:
             self.to_client({"jsonrpc": JSONRPC, "id": None, "error": {
                 "code": -32600, "message": "agent firewall: invalid request"}})
             return
+        message = {name: message[name] for name in self.MEMBERS if name in message}
         method = message.get("method")
         is_request = method is not None and "id" in message
         try:
@@ -405,7 +410,7 @@ class TtyApprover:
         try:
             with open("/dev/tty", "r+") as tty:
                 tty.write(f"\n=== AGENT FIREWALL: APPROVAL REQUIRED ===\n"
-                          f"rule:   {decision.rule_id} ({decision.reason})\n"
+                          f"rule:   {decision.rule_id} ({printable(decision.reason)})\n"
                           f"action: {decision.normalized}\napprove? [y/N] ")
                 tty.flush()
                 return tty.readline().strip().lower() in ("y", "yes")
