@@ -262,6 +262,9 @@ class McpProxy:
         "initialize", "ping", "prompts/list", "prompts/get", "completion/complete",
         "logging/setLevel",
     })
+    # The members of a JSON-RPC message. Nothing else is relayed: some servers
+    # match names without case, and would read `Method` as `method`.
+    MEMBERS = ("jsonrpc", "id", "method", "params", "result", "error")
     GATED_METHODS = frozenset({"tools/call", "resources/read"})
     RESOURCE_METHODS = frozenset({
         "resources/list", "resources/templates/list", "resources/subscribe",
@@ -279,6 +282,7 @@ class McpProxy:
             self.to_client({"jsonrpc": JSONRPC, "id": None, "error": {
                 "code": -32600, "message": "agent firewall: invalid request"}})
             return
+        message = {name: message[name] for name in self.MEMBERS if name in message}
         method = message.get("method")
         is_request = method is not None and "id" in message
         try:
