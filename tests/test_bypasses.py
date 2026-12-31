@@ -239,6 +239,38 @@ class TestMcpArguments(BypassBase):
         self.assertBlocked(r, "mcp-resources-denied")
 
 
+class TestParentOfASymlink(BypassBase):
+    """`link/..` is the folder above the link's target for the kernel, and the
+    folder that holds the link for a program that takes `..` off by name first.
+    Both files are checked."""
+
+    def setUp(self):
+        super().setUp()
+        (self.ws / "normal" / "deep").mkdir()
+        os.symlink("normal/deep", self.ws / "link")   # link/.. is normal/, or the root
+
+    def request(self, tool: str, **params) -> dict:
+        return self.gw.handle(ActionRequest(actor="test", tool=tool, params=params))
+
+    def test_both_files_are_checked(self):
+        self.assertBlocked(self.mcp("read_file", {"path": "link/../.env"}),
+                           "mcp-protected-path")
+        self.assertBlocked(self.request("fs.read", path="link/../.env"), "fs-protected")
+        self.assertBlocked(self.request("fs.read", path="link/..", recursive=True),
+                           "fs-recursive")
+        self.assertBlocked(self.request("fs.write", path="link/../.env", content="x"),
+                           "fs-protected")
+
+    def test_a_write_is_allowed_only_when_both_are_writable(self):
+        r = self.request("fs.write", path="link/../new.txt", content="x")
+        self.assertBlocked(r, "approval-denied")   # asked; nobody approved
+
+    def test_an_ordinary_parent_still_passes(self):
+        self.assertAllowed(self.request("fs.read", path="normal/deep/../notes.txt"))
+        self.assertAllowed(self.request("fs.read", path="link/../notes.txt"),
+                           "the gateway's executor opens the kernel's file")
+
+
 class TestAuditMinimization(BypassBase):
     def test_written_content_is_hashed_and_bodies_truncated(self):
         content = "line with synthetic secret material\n" * 3
